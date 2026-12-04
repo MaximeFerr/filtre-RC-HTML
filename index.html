@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Filtre Passe-Bas RC</title>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; }
+        .slider { margin: 10px 0; }
+        .input-group { display: flex; gap: 10px; align-items: center; }
+        .input-group input[type="range"] { flex: 1; }
+        .input-group input[type="number"] { width: 80px; }
+        canvas { border: 1px solid #ccc; }
+    </style>
+</head>
+<body>
+    <h2>Filtre Passe-Bas RC</h2>
+    <div class="input-group">
+        <label>Résistance R (Ω): <input type="range" id="resistance" min="1" max="100000" value="1000"> <input type="number" id="resistanceManual" value="1000" style="width: 80px;"> <span id="resistanceValue">1000</span> Ω</label>
+    </div>
+    <div class="input-group">
+        <label>Capacité C (nF): <input type="range" id="capacitance" min="1" max="1000" value="100"> <input type="number" id="capacitanceManual" value="100" style="width: 80px;"> <span id="capacitanceValue">100</span> nF</label>
+    </div>
+    <div class="input-group">
+        <label>Fréquence min (Hz): <input type="range" id="freqMin" min="0.1" max="1e6" value="1" step="0.1"> <input type="number" id="freqMinManual" value="1" style="width: 80px;"> <span id="freqMinValue">1</span> Hz</label>
+    </div>
+    <div class="input-group">
+        <label>Fréquence max (Hz): <input type="range" id="freqMax" min="1" max="1e7" value="1e6" step="1"> <input type="number" id="freqMaxManual" value="1e6" style="width: 80px;"> <span id="freqMaxValue">1000000</span> Hz</label>
+    </div>
+    <div id="fcDisplay">Fréquence de coupure: 0 kHz</div>
+    <div id="plotlyContainer" style="width:100%;height:600px;"></div>
+    <script>
+        let plot;
+        function updatePlot() {
+            const R = parseFloat(document.getElementById('resistance').value);
+            const C = parseFloat(document.getElementById('capacitance').value);
+            
+            const fc = 1 / (2 * Math.PI * R * C * 1e-9);
+            document.getElementById('fcDisplay').textContent = `Fréquence de coupure: ${(fc / 1000).toFixed(2)} kHz`;
+            
+            document.getElementById('resistanceValue').textContent = R;
+            document.getElementById('capacitanceValue').textContent = C;
+            
+            const fMin = parseFloat(document.getElementById('freqMin').value);
+            const fMax = parseFloat(document.getElementById('freqMax').value);
+            
+            document.getElementById('freqMinValue').textContent = fMin;
+            document.getElementById('freqMaxValue').textContent = fMax;
+            
+            const f = Array.from({length: 1000}, (_, i) => 
+                Math.pow(10, Math.log10(fMin) + i * (Math.log10(fMax) - Math.log10(fMin))/999)
+            );
+            
+            const GdB = f.map(freq => 20 * Math.log10(1 / Math.sqrt(1 + Math.pow(freq/fc, 2))));
+            const phi = f.map(freq => -Math.atan(freq/fc) * 180 / Math.PI);
+            
+            const trace1 = {
+                x: f,
+                y: GdB,
+                type: 'scatter',
+                mode: 'lines',
+                name: 'Gain (dB)' 
+            };
+            
+            const trace2 = {
+                x: f,
+                y: phi,
+                type: 'scatter',
+                mode: 'lines',
+                name: 'Phase (°)' 
+            };
+            
+            const layout = {
+                title: 'Diagramme de Bode - Filtre Passe-Bas RC',
+                xaxis: { type: 'log', range: [Math.log10(fMin), Math.log10(fMax)] },
+                yaxis: { title: 'Gain (dB)' },
+                legend: { x: 0.8, y: 0.8 }
+            };
+            
+            Plotly.newPlot('plotlyContainer', [trace1, trace2], layout);
+        }
+        
+        // Écouteurs pour les curseurs
+        document.getElementById('resistance').oninput = updatePlot;
+        document.getElementById('capacitance').oninput = updatePlot;
+        document.getElementById('freqMin').oninput = updatePlot;
+        document.getElementById('freqMax').oninput = updatePlot;
+        
+        // Écouteurs pour les champs numériques
+        document.getElementById('resistanceManual').oninput = function() {
+            document.getElementById('resistance').value = this.value;
+            updatePlot();
+        };
+        document.getElementById('capacitanceManual').oninput = function() {
+            document.getElementById('capacitance').value = this.value;
+            updatePlot();
+        };
+        document.getElementById('freqMinManual').oninput = function() {
+            document.getElementById('freqMin').value = this.value;
+            updatePlot();
+        };
+        document.getElementById('freqMaxManual').oninput = function() {
+            document.getElementById('freqMax').value = this.value;
+            updatePlot();
+        };
+        
+        updatePlot();
+    </script>
+</body>
+</html>
